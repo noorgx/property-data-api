@@ -1,0 +1,17 @@
+version: 2
+sources:
+  - name: raw
+    schema: raw
+    loaded_at_field: updated_at
+    freshness:
+      warn_after: {count: 40, period: day}
+    tables:
+      - name: price_paid
+        description: HM Land Registry Price Paid Data as published (soft deletes applied).
+        columns:
+          - name: transaction_id
+            data_tests: [unique, not_null]
+      - name: hpi
+        description: UK House Price Index full file.
+        loaded_at_field: null
+        freshness: null
