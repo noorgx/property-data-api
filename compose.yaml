@@ -1,0 +1,99 @@
+# Local and CI stack. `docker compose up -d` = data + API; add `--profile airflow` for the scheduler and UI (:8080).
+name: propdata
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql://propdata:propdata@postgres:5432/propdata
+  REDIS_URL: redis://redis:6379/0
+  S3_ENDPOINT: http://minio:9000
+  S3_PUBLIC_ENDPOINT: ${S3_PUBLIC_ENDPOINT:-http://localhost:9000}
+  S3_BUCKET: propdata
+  AWS_ACCESS_KEY_ID: propdata
+  AWS_SECRET_ACCESS_KEY: propdata-local-only
+  ADMIN_TOKEN: ${ADMIN_TOKEN:-admin-local-only}
+  PPD_URL: ${PPD_URL:-http://prod1.publicdata.landregistry.gov.uk.s3-website-eu-west-1.amazonaws.com/pp-monthly-update-new-version.csv}
+  GOVUK_API: ${GOVUK_API:-https://www.gov.uk/api}
+  WEBHOOK_BASE_DELAY_S: ${WEBHOOK_BASE_DELAY_S:-10}
+  PGHOST: postgres
+  PGUSER: propdata
+  PGPASSWORD: propdata
+  PGDATABASE: propdata
+
+services:
+  postgres:
+    image: postgres:17.7
+    environment: {POSTGRES_USER: propdata, POSTGRES_PASSWORD: propdata, POSTGRES_DB: propdata}
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "work_mem=32MB", "-c", "max_connections=200"]
+    volumes: [pgdata:/var/lib/postgresql/data, ./docker/postgres:/docker-entrypoint-initdb.d:ro]
+    ports: ["5432:5432"]
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -U propdata"], interval: 3s, retries: 30}
+
+  redis:
+    image: redis:8.2-alpine
+    command: ["redis-server", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["6379:6379"]
+    healthcheck: {test: ["CMD", "redis-cli", "ping"], interval: 3s, retries: 30}
+
+  minio:
+    # MinIO stopped publishing minio/minio; Chainguard's build is distroless (no shell, so no healthcheck).
+    image: chainguard/minio:latest
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment: {MINIO_ROOT_USER: propdata, MINIO_ROOT_PASSWORD: propdata-local-only}
+    volumes: [s3data:/data]
+    ports: ["9000:9000", "9001:9001"]
+
+  migrate:
+    build: {context: ., dockerfile: docker/app.Dockerfile}
+    environment: *app-env
+    command: ["python", "-m", "propdata.cli", "migrate"]
+    depends_on: {postgres: {condition: service_healthy}}
+
+  api:
+    build: {context: ., dockerfile: docker/app.Dockerfile}
+    environment: *app-env
+    ports: ["8000:8000"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      minio: {condition: service_started}
+    healthcheck: {test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://localhost:8000/healthz')"], interval: 5s, retries: 20}
+
+  worker:
+    build: {context: ., dockerfile: docker/app.Dockerfile}
+    environment: *app-env
+    command: ["python", "-m", "propdata.webhooks.worker"]
+    deploy: {replicas: 2}
+    depends_on: {migrate: {condition: service_completed_successfully}}
+
+  airflow:
+    profiles: [airflow]
+    build: {context: ., dockerfile: docker/airflow.Dockerfile}
+    command: ["standalone"]
+    environment:
+      <<: *app-env
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg://airflow:airflow@postgres:5432/airflow
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "true"
+      AIRFLOW__API__EXPOSE_CONFIG: "false"
+    ports: ["8080:8080"]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      minio: {condition: service_started}
+
+  # CI only: serves recorded copies of the GOV.UK pages and Land Registry files (same paths, with ETags).
+  fixtures:
+    profiles: [ci]
+    image: nginx:1.29-alpine
+    volumes: [./tests/fixtures/www:/usr/share/nginx/html:ro, ./tests/fixtures/nginx.conf:/etc/nginx/conf.d/default.conf:ro]
+    ports: ["8088:80"]
+
+  # CI only: a webhook receiver that verifies signatures and fails on purpose for some paths.
+  receiver:
+    profiles: [ci]
+    build: {context: ., dockerfile: docker/app.Dockerfile}
+    command: ["python", "-m", "uvicorn", "tests_receiver:app", "--host", "0.0.0.0", "--port", "9100", "--app-dir", "/receiver"]
+    volumes: [./tests/receiver:/receiver:ro]
+    ports: ["9100:9100"]
+
+volumes: {pgdata: {}, s3data: {}}

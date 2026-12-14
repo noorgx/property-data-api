@@ -1,0 +1,9 @@
+.git
+**/__pycache__
+.venv
+transform/target
+transform/logs
+tests
+docs
+loadtest
+infra
