@@ -1,0 +1,71 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * 1"   # weekly: check the live GOV.UK and Land Registry sources still look the same
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - run: uv venv --python 3.13 && uv pip install -e ".[api,dev]"
+      - run: .venv/bin/ruff check src tests dags
+      - run: .venv/bin/pytest -q tests/unit
+      - name: OpenAPI contract is current
+        run: .venv/bin/python scripts/export_openapi.py --check
+      - uses: hashicorp/setup-terraform@v3
+      - name: Terraform fmt + validate
+        working-directory: infra/terraform
+        run: terraform fmt -check -recursive && terraform init -backend=false -input=false && terraform validate
+
+  end-to-end:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      GOVUK_API: http://fixtures/api
+      PPD_URL: http://fixtures/ppd/v1/pp-monthly-update-new-version.csv
+      WEBHOOK_BASE_DELAY_S: "0.2"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - run: uv venv --python 3.13 && uv pip install -e ".[api,dev]"
+      - name: Start stack (Postgres, Redis, MinIO, API, 2 workers, Airflow, fixtures, receiver)
+        run: docker compose --profile airflow --profile ci up -d --build --wait --wait-timeout 300 postgres redis minio api fixtures receiver && docker compose --profile airflow up -d airflow worker
+      - name: Wait for Airflow
+        run: timeout 300 bash -c 'until curl -sf localhost:8080/api/v2/monitor/health >/dev/null; do sleep 3; done'
+      - name: DAG imports cleanly
+        run: docker compose exec -T airflow airflow dags list-import-errors | tee /dev/stderr | grep -q "No data found"
+      - name: End-to-end (3 DAG runs, API, cache, limits, feeds, webhooks)
+        run: .venv/bin/pytest -q -m integration tests/integration -p no:cacheprovider
+      - name: Load test (k6, SLO thresholds)
+        run: |
+          KEY=$(curl -s -X POST localhost:8000/admin/keys -H "Authorization: Bearer admin-local-only" -H "content-type: application/json" -d '{"name":"k6","plan":"enterprise"}' | jq -r .key)
+          docker run --rm --network host -e KEY=$KEY -v "$PWD/loadtest:/s" grafana/k6:1.4.2 run --quiet /s/api.js | tee k6.txt
+      - if: failure()
+        run: docker compose --profile airflow --profile ci logs --tail 200 api worker airflow
+
+  live-sources:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v7
+      - run: uv venv --python 3.13 && uv pip install -e ".[api,dev]"
+      - name: Discover the newest HPI file and HEAD both sources
+        run: |
+          .venv/bin/python -c "
+          from propdata import sources; from propdata.settings import settings
+          with sources.client(60) as c:
+              u = sources.discover_hpi_url(c); print('hpi', u)
+              for x in (u, settings.ppd_url):
+                  r = c.head(x); r.raise_for_status(); print(r.status_code, r.headers.get('content-length'), x)"

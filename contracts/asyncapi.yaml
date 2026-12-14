@@ -1,0 +1,60 @@
+asyncapi: 3.0.0
+info:
+  title: UK Property Data webhooks
+  version: 1.0.0
+  description: |
+    Events POSTed to subscriber URLs. Signed per Standard Webhooks: headers webhook-id (the event id, stable across
+    retries, use it to deduplicate), webhook-timestamp, webhook-signature = v1,base64(HMAC-SHA256(secret, id.timestamp.body)).
+    Retries: 6 attempts, exponential backoff from 10 s with +/-20% jitter; then the delivery is dead and can be replayed.
+channels:
+  subscriber:
+    address: "{subscriberUrl}"
+    parameters:
+      subscriberUrl: {description: URL given in POST /v1/webhooks}
+    messages:
+      saleCreated: {$ref: "#/components/messages/sale"}
+      saleUpdated: {$ref: "#/components/messages/sale"}
+      saleDeleted: {$ref: "#/components/messages/sale"}
+      batchCompleted: {$ref: "#/components/messages/batch"}
+operations:
+  deliver:
+    action: send
+    channel: {$ref: "#/channels/subscriber"}
+components:
+  messages:
+    sale:
+      headers: {$ref: "#/components/schemas/headers"}
+      payload:
+        type: object
+        required: [type, timestamp, data]
+        properties:
+          type: {type: string, enum: [sale.created, sale.updated, sale.deleted]}
+          timestamp: {type: string, format: date-time}
+          data:
+            type: object
+            properties:
+              transaction_id: {type: string}
+              district: {type: string}
+              price: {type: integer}
+              transfer_date: {type: string, format: date}
+              postcode: {type: [string, "null"]}
+    batch:
+      headers: {$ref: "#/components/schemas/headers"}
+      payload:
+        type: object
+        properties:
+          type: {const: batch.completed}
+          timestamp: {type: string, format: date-time}
+          data:
+            type: object
+            properties:
+              day: {type: string, format: date}
+              changes: {type: object, additionalProperties: {type: integer}}
+              feeds: {type: array, items: {type: string}}
+  schemas:
+    headers:
+      type: object
+      properties:
+        webhook-id: {type: string, format: uuid}
+        webhook-timestamp: {type: string}
+        webhook-signature: {type: string}
