@@ -1,0 +1,38 @@
+version: 2
+models:
+  - name: fct_sales
+    description: One row per sale, cleaned and labelled. Read by the API.
+    columns:
+      - name: transaction_id
+        data_tests: [unique, not_null]
+      - name: price
+        data_tests: [not_null, positive]
+      - name: transfer_date
+        data_tests: [not_null]
+      - name: property_type
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [detached, semi_detached, terraced, flat, other]
+      - name: tenure
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [freehold, leasehold, unknown]
+  - name: district_monthly
+    description: Sales count and median/mean price per district and month (category A only).
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [district, month]
+    columns:
+      - name: sales
+        data_tests: [positive]
+      - name: median_price
+        data_tests: [not_null, positive]
+  - name: hpi_regions
+    columns:
+      - name: area_code
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
