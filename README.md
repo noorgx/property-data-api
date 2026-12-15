@@ -20,6 +20,15 @@ Airflow 3.4 · dbt 1.12 · Postgres 17 · FastAPI · Redis 8 · S3 (MinIO locall
 | Rate limits | free key: 60 per minute, then 429 with `Retry-After` and problem+json |
 | Tests | 12 unit, 8 end-to-end (3 real Airflow DAG runs), 17 dbt data tests (all passing on the 1.09M-row build), OpenAPI contract check, Terraform validate, weekly live-source check |
 
+## Screenshots
+Local stack with the real 1.09M-row load.
+
+| | |
+|---|---|
+| ![Portal](docs/screenshots/01-portal-dashboard.png) **Developer portal:** plan, usage against quota, rate limit, data version, daily files | ![Docs](docs/screenshots/02-api-docs.png) **API** (OpenAPI 3.1): sales, areas, feeds, usage, webhooks |
+| ![Runs](docs/screenshots/03-airflow-runs.png) **Airflow:** last runs, 0 failed; slowest task is the PPD load | ![DAG](docs/screenshots/04-airflow-dag.png) **DAG:** discover, ingest PPD + HPI, short-circuit when nothing changed, dbt build, publish |
+| ![Response](docs/screenshots/05-api-response.png) **Response:** real Land Registry sales, keyset cursor, licence attribution | |
+
 ## How it works
 
 ```
