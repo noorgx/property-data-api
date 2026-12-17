@@ -62,11 +62,25 @@ Airflow (daily 06:00)
 ## Screenshots
 
 <!-- gallery:screenshots:start -->
+5 screenshots from local runs (showcase, not client data).
+
+<table>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/01-portal-dashboard.png"><img src="docs/screenshots/01-portal-dashboard.png" alt="Developer portal: plan, usage against quota, rate limit, data version, daily files"></a><br><sub>Developer portal: plan, usage against quota, rate limit, data version, daily files</sub></td><td width="50%" valign="top"><a href="docs/screenshots/02-api-docs.png"><img src="docs/screenshots/02-api-docs.png" alt="API (OpenAPI 3.1): sales, areas, feeds, usage, webhooks"></a><br><sub>API (OpenAPI 3.1): sales, areas, feeds, usage, webhooks</sub></td></tr>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/03-airflow-runs.png"><img src="docs/screenshots/03-airflow-runs.png" alt="Airflow: last runs, 0 failed; slowest task is the PPD load"></a><br><sub>Airflow: last runs, 0 failed; slowest task is the PPD load</sub></td><td width="50%" valign="top"><a href="docs/screenshots/04-airflow-dag.png"><img src="docs/screenshots/04-airflow-dag.png" alt="DAG: discover, ingest PPD + HPI, short-circuit when nothing changed, dbt build, publish"></a><br><sub>DAG: discover, ingest PPD + HPI, short-circuit when nothing changed, dbt build, publish</sub></td></tr>
+<tr><td width="50%" valign="top"><a href="docs/screenshots/05-api-response.png"><img src="docs/screenshots/05-api-response.png" alt="Response: real Land Registry sales, keyset cursor, licence attribution"></a><br><sub>Response: real Land Registry sales, keyset cursor, licence attribution</sub></td></tr>
+</table>
 <!-- gallery:screenshots:end -->
 
 ## Architecture
 
 <!-- gallery:architecture:start -->
+Nine draw.io diagrams; source in `docs/diagrams/architecture.drawio`. Click for full size.
+
+<table>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/1-context.png"><img src="docs/diagrams/1-context.png" alt="1. System context"></a><br><sub>1. System context</sub></td><td width="33%" valign="top"><a href="docs/diagrams/2-containers.png"><img src="docs/diagrams/2-containers.png" alt="2. Containers"></a><br><sub>2. Containers</sub></td><td width="33%" valign="top"><a href="docs/diagrams/3-deployment.png"><img src="docs/diagrams/3-deployment.png" alt="3. Deployment"></a><br><sub>3. Deployment</sub></td></tr>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/4-data-flow.png"><img src="docs/diagrams/4-data-flow.png" alt="4. Data flow"></a><br><sub>4. Data flow</sub></td><td width="33%" valign="top"><a href="docs/diagrams/5-sequence.png"><img src="docs/diagrams/5-sequence.png" alt="5. Sequence"></a><br><sub>5. Sequence</sub></td><td width="33%" valign="top"><a href="docs/diagrams/6-use-cases.png"><img src="docs/diagrams/6-use-cases.png" alt="6. Use cases"></a><br><sub>6. Use cases</sub></td></tr>
+<tr><td width="33%" valign="top"><a href="docs/diagrams/7-modules.png"><img src="docs/diagrams/7-modules.png" alt="7. Modules"></a><br><sub>7. Modules</sub></td><td width="33%" valign="top"><a href="docs/diagrams/8-data-model.png"><img src="docs/diagrams/8-data-model.png" alt="8. ERD"></a><br><sub>8. ERD</sub></td><td width="33%" valign="top"><a href="docs/diagrams/9-state-machines.png"><img src="docs/diagrams/9-state-machines.png" alt="9. State machine"></a><br><sub>9. State machine</sub></td></tr>
+</table>
 <!-- gallery:architecture:end -->
 
 ## Run it
@@ -99,6 +113,12 @@ Terraform for AWS (ECS, RDS, ElastiCache); validates. Cost (AWS eu-west-2, list 
 ## Decisions
 
 <!-- gallery:decisions:start -->
+- [1. Open government data, not portal scraping](docs/adr/0001-open-government-data-sources.md)
+- [2. Conditional fetch, S3 landing, MERGE with change log](docs/adr/0002-idempotent-incremental-load.md)
+- [3. dbt for cleaning and marts; incremental fact table](docs/adr/0003-dbt-marts.md)
+- [4. API keys, rate limits, quotas and a version-keyed cache](docs/adr/0004-api-keys-limits-cache.md)
+- [5. Webhooks: outbox table, Standard Webhooks signatures, retries and dead letters](docs/adr/0005-webhooks-outbox.md)
+- [6. Hosting: ECS Fargate, RDS, ElastiCache; Airflow as one task](docs/adr/0006-hosting.md)
 <!-- gallery:decisions:end -->
 
 ## Limits
