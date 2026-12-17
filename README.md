@@ -1,10 +1,12 @@
 # UK Property Data API
 
-Showcase project (not client work). UK property sales sold as a data product: a keyed REST API with plans, rate
-limits and quotas, signed webhooks, and daily CSV and Excel files. Data comes from HM Land Registry Price Paid Data and
-the UK House Price Index (open government data), collected by an Airflow pipeline and cleaned with dbt.
+Showcase project (not client work). UK property sales sold as a data product. Data comes from HM Land Registry Price Paid Data and the UK House Price Index (open government data), collected by an Airflow pipeline and cleaned with dbt.
 
-Airflow 3.4 · dbt 1.12 · Postgres 17 · FastAPI · Redis 8 · S3 (MinIO locally) · Terraform (AWS ECS, RDS, ElastiCache)
+- **REST API:** keyed, with plans, rate limits and quotas.
+- **Webhooks:** signed, with retries and replay.
+- **Files:** daily CSV and Excel.
+- **Pipeline:** Airflow 3.4 and dbt 1.12 on Postgres 17.
+- **Stack:** FastAPI, Redis 8, S3 (MinIO locally), Terraform (AWS ECS, RDS, ElastiCache).
 
 ![Developer portal](docs/portal.png)
 
@@ -20,14 +22,11 @@ Airflow 3.4 · dbt 1.12 · Postgres 17 · FastAPI · Redis 8 · S3 (MinIO locall
 | Rate limits | free key: 60 per minute, then 429 with `Retry-After` and problem+json |
 | Tests | 12 unit, 8 end-to-end (3 real Airflow DAG runs), 17 dbt data tests (all passing on the 1.09M-row build), OpenAPI contract check, Terraform validate, weekly live-source check |
 
-## Screenshots
 Local stack with the real 1.09M-row load.
 
-| | |
-|---|---|
-| ![Portal](docs/screenshots/01-portal-dashboard.png) **Developer portal:** plan, usage against quota, rate limit, data version, daily files | ![Docs](docs/screenshots/02-api-docs.png) **API** (OpenAPI 3.1): sales, areas, feeds, usage, webhooks |
-| ![Runs](docs/screenshots/03-airflow-runs.png) **Airflow:** last runs, 0 failed; slowest task is the PPD load | ![DAG](docs/screenshots/04-airflow-dag.png) **DAG:** discover, ingest PPD + HPI, short-circuit when nothing changed, dbt build, publish |
-| ![Response](docs/screenshots/05-api-response.png) **Response:** real Land Registry sales, keyset cursor, licence attribution | |
+## What testing found
+
+Not recorded for this project beyond the numbers above.
 
 ## How it works
 
@@ -60,6 +59,16 @@ Airflow (daily 06:00)
 | `POST/GET/DELETE /v1/webhooks`, `GET .../deliveries`, `POST .../retry` | subscriptions and delivery log |
 | `GET /v1/usage`, `/portal` | usage and the developer portal (Tabler) |
 
+## Screenshots
+
+<!-- gallery:screenshots:start -->
+<!-- gallery:screenshots:end -->
+
+## Architecture
+
+<!-- gallery:architecture:start -->
+<!-- gallery:architecture:end -->
+
 ## Run it
 
 ```bash
@@ -74,7 +83,9 @@ Tests: `pytest tests/unit`; end-to-end with recorded sources: `docker compose --
 with `GOVUK_API=http://fixtures/api PPD_URL=http://fixtures/ppd/v1/pp-monthly-update-new-version.csv
 WEBHOOK_BASE_DELAY_S=0.2`, then `pytest -m integration tests/integration`. Load: `loadtest/api.js` (k6).
 
-## Cost (AWS eu-west-2, list prices, estimate)
+## Cloud version
+
+Terraform for AWS (ECS, RDS, ElastiCache); validates. Cost (AWS eu-west-2, list prices, estimate):
 
 | Item | Monthly |
 |---|---|
@@ -85,13 +96,13 @@ WEBHOOK_BASE_DELAY_S=0.2`, then `pytest -m integration tests/integration`. Load:
 | S3, CloudWatch, ECR | ~$10 |
 | **Total** | **~$330** |
 
-## Data licence
+## Decisions
 
-Contains HM Land Registry data © Crown copyright and database right 2026. Licensed under the
+<!-- gallery:decisions:start -->
+<!-- gallery:decisions:end -->
+
+## Limits
+
+- Not deployed; the cost above is an estimate.
+- Data licence: Contains HM Land Registry data © Crown copyright and database right 2026. Licensed under the
 [Open Government Licence v3.0](https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/).
-
-## Docs
-
-- Diagrams: [docs/diagrams/architecture.drawio](docs/diagrams/architecture.drawio), 9 pages (context, containers,
-  AWS deployment, data flow, sequence with failure paths, use cases, modules, ERD, state machines), PNGs alongside.
-- ADRs: [docs/adr](docs/adr).

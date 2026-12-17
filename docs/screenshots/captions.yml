@@ -1,0 +1,5 @@
+01-portal-dashboard.png: "Developer portal: plan, usage against quota, rate limit, data version, daily files"
+02-api-docs.png: "API (OpenAPI 3.1): sales, areas, feeds, usage, webhooks"
+03-airflow-runs.png: "Airflow: last runs, 0 failed; slowest task is the PPD load"
+04-airflow-dag.png: "DAG: discover, ingest PPD + HPI, short-circuit when nothing changed, dbt build, publish"
+05-api-response.png: "Response: real Land Registry sales, keyset cursor, licence attribution"
